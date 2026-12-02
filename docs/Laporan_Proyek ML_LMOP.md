@@ -607,7 +607,7 @@ Baseline dilatih dengan 96 fitur Color Histogram RGB dan dievaluasi pada validat
 
 #### 6.2.1 Deskripsi Model **[M]**
 
-**Nama Model:** Random Forest 
+**Nama Model:** Random Forest  
 **Teori Singkat:**  
 **Random Forest** adalah algoritma *ensemble learning* berbasis metode *bagging* (*Bootstrap Aggregating*) yang menggabungkan sekumpulan pohon keputusan (*Decision Trees*) yang dilatih secara paralel dan independen. Setiap pohon dibangun menggunakan sampel data acak dengan pengembalian (*bootstrap sampling*) serta mempertimbangkan subset fitur secara acak pada setiap titik pemisahan simpul (*random feature subspace*). Keputusan akhir klasifikasi ditentukan berdasarkan mekanisme pemungutan suara mayoritas (*majority voting*) dari seluruh prediksi pohon individu di dalam *forest*.
 
@@ -640,17 +640,32 @@ Data citra kerusakan jalan memiliki karakteristik visual yang kompleks—seperti
 #### 6.2.3 Implementasi (Ringkas) **[M]**
 
 ```python
-# Contoh kode
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, f1_score, classification_report
 
+# Inisialisasi Model 2 (Advanced) dengan hyperparameter awal
 model_advanced = RandomForestClassifier(
     n_estimators=100,
     max_depth=10,
+    class_weight="balanced",
     random_state=42
 )
+
+# Melatih model menggunakan fitur hasil ekstraksi (HOG + Color Histogram)
 model_advanced.fit(X_train, y_train)
-y_pred_advanced = model_advanced.predict(X_test)
+
+# Prediksi dan evaluasi awal pada validation set
+y_pred_advanced = model_advanced.predict(X_val)
+
+print("Validation Accuracy:", accuracy_score(y_val, y_pred_advanced))
+print("Validation Macro F1:", f1_score(y_val, y_pred_advanced, average="macro"))
+print(classification_report(y_val, y_pred_advanced, target_names=["Low", "Medium", "Critical"]))
 ```
+
+**Penjelasan Ringkas:**
+- Model diimplementasikan menggunakan `RandomForestClassifier` dari pustaka `scikit-learn` pada notebook `03_model_design_advanced_ml.ipynb`.
+- Input `X_train` dan `X_val` berupa vektor fitur visual gabungan (**HOG** + **Color Histogram RGB**) yang telah distandarisasi, sedangkan `y_train` dan `y_val` merupakan label tingkat keparahan lubang jalan (*Low*, *Medium*, *Critical*).
+- Parameter `max_depth=10` digunakan untuk membatasi kedalaman pohon agar tidak *overfitting* pada dataset berukuran menengah, sementara `class_weight="balanced"` menjaga sensitivitas prediksi terhadap kelas minoritas (*Critical*).
 
 #### 6.2.4 Optimization: Hyperparameter Tuning **[O]**
 
@@ -664,6 +679,42 @@ y_pred_advanced = model_advanced.predict(X_test)
 - min_samples_split: 2
 ```
 
+**Parameter awal (sebelum tuning) yang digunakan:**
+```
+- n_estimators: 100
+- max_depth: 10
+- min_samples_split: 2
+- min_samples_leaf: 1
+- max_features: 'sqrt'
+- class_weight: 'balanced'
+- random_state: 42
+```
+
+**Hyperparameter Tuning:**
+- **Metode:** *Random Search* (`RandomizedSearchCV` dengan `n_iter=12` kombinasi acak)
+- **Search space:**
+```
+  - n_estimators: [100, 150, 200]
+  - max_depth: [5, 8, 10, None]
+  - min_samples_split: [2, 5, 10]
+  - min_samples_leaf: [1, 2, 4]
+  - max_features: ['sqrt', 'log2']
+  - class_weight: ['balanced', None]
+```
+- **Skema validasi:** *3-Fold Stratified Cross-Validation* (`StratifiedKFold(n_splits=3, shuffle=True, random_state=42)`) pada data latih ($N = 620$ citra) dengan metrik optimasi `f1_macro` (total $12 \times 3 = 36$ *fits*).
+- **Best parameters:**
+```
+  - `n_estimators`: `150`
+  - `max_depth`: `8`
+  - `min_samples_split`: `5`
+  - `min_samples_leaf`: `4`
+  - `max_features`: `'sqrt'`
+  - `class_weight`: `'balanced'`
+```
+- **Skor validasi sebelum vs sesudah tuning:**
+  - **Sebelum tuning (Initial):** Validation Accuracy = `0.5865` ($58.65\%$), Macro Precision = `0.3535`, Macro Recall = `0.3681`, **Macro F1-Score = `0.3433`**
+  - **Sesudah tuning (Tuned):** Validation Accuracy = `0.6090` ($60.90\%$), Macro Precision = `0.3838`, Macro Recall = `0.4087`, **Macro F1-Score = `0.3948`** *(meningkat sebesar $+0.0515$ pada Macro F1-Score dan $+2.25\%$ pada Accuracy)*
+
 **Hyperparameter Tuning (WAJIB minimal 1 metode sederhana):**
 
 - Metode: [Grid Search / Random Search / Bayesian Optimization]
@@ -674,9 +725,23 @@ y_pred_advanced = model_advanced.predict(X_test)
 
 #### 6.2.5 Kontrol Overfitting **[O]**
 
-[Jelaskan regularisasi/pembatasan kompleksitas yang dipakai, misal: max_depth, min_samples_leaf, early stopping pada boosting]
+Untuk menekan risiko *overfitting* pada model *Random Forest* yang berpotensi menghafal fitur ekstraksi citra klasik (*over-memorization*), diterapkan beberapa mekanisme pembatasan kompleksitas pohon (*tree pruning* & regularisasi):
+
+1. **Pembatasan Kedalaman Pohon (`max_depth=8`):** Memperketat kedalaman maksimum setiap pohon keputusan dari `10` menjadi `8` agar pohon tidak terus memecah *node* hingga terlalu spesifik terhadap *noise* pada sampel latih tertentu.
+2. **Pembatasan Ukuran Daun dan Pemisahan Cabang (`min_samples_leaf=4` dan `min_samples_split=5`):** Mewajibkan minimal $5$ sampel untuk membelah sebuah *node* internal dan minimal $4$ sampel pada setiap *leaf node* akhir, sehingga mencegah terbentuknya daun-daun kecil yang hanya merepresentasikan satu atau dua citra pencilan (*outlier*).
+3. **Sub-sampling Fitur Acak (`max_features='sqrt'`):** Membatasi kandidat fitur pada setiap percabangan hanya sebanyak akar kuadrat dari total fitur ($\sqrt{D}$), yang mengurangi korelasi antar pohon dalam *ensemble* dan meningkatkan kemampuan generalisasi.
+4. **Penyeimbangan Bobot Kelas (`class_weight='balanced'`):** Memberikan penalti kesalahan yang lebih besar secara proporsional pada kelas minoritas (`Low`), sehingga pohon tidak bias hanya memprediksi kelas mayoritas (`Medium` dan `Critical`).
 
 #### 6.2.6 Hasil Model **[O → P]**
+
+Evaluasi kinerja model **Random Forest (Tuned)** pada *Validation Set* ($N = 133$ citra) menghasilkan metrik keseluruhan sebagai berikut:
+
+| Metrik Evaluasi | Nilai pada Validation Set |
+| :--- | :---: |
+| **Accuracy** | `0.6090` ($60.90\%$) |
+| **Macro Precision** | `0.3838` |
+| **Macro Recall** | `0.4087` |
+| **Macro F1-Score** | `0.3948` |
 
 **[Tuliskan hasil pada validation set; evaluasi akhir dijelaskan di Bab 7]**
 
