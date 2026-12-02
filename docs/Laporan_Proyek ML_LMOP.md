@@ -715,13 +715,6 @@ print(classification_report(y_val, y_pred_advanced, target_names=["Low", "Medium
   - **Sebelum tuning (Initial):** Validation Accuracy = `0.5865` ($58.65\%$), Macro Precision = `0.3535`, Macro Recall = `0.3681`, **Macro F1-Score = `0.3433`**
   - **Sesudah tuning (Tuned):** Validation Accuracy = `0.6090` ($60.90\%$), Macro Precision = `0.3838`, Macro Recall = `0.4087`, **Macro F1-Score = `0.3948`** *(meningkat sebesar $+0.0515$ pada Macro F1-Score dan $+2.25\%$ pada Accuracy)*
 
-**Hyperparameter Tuning (WAJIB minimal 1 metode sederhana):**
-
-- Metode: [Grid Search / Random Search / Bayesian Optimization]
-- Search space: [rentang parameter yang dicoba]
-- Skema validasi: [k-fold CV / validation set]
-- Best parameters: [...]
-- Skor validasi sebelum vs sesudah tuning: [...]
 
 #### 6.2.5 Kontrol Overfitting **[O]**
 
@@ -751,53 +744,51 @@ Evaluasi kinerja model **Random Forest (Tuned)** pada *Validation Set* ($N = 133
 
 #### 6.3.1 Deskripsi Model **[M]**
 
-**Nama Model:** [Nama arsitektur, misal: CNN / LSTM / MLP]
+**Nama Model:** ResNet50
 
 ** (Centang) Jenis Deep Learning: **
 
 - [ ] Multilayer Perceptron (MLP) - untuk tabular
 - [ ] Convolutional Neural Network (CNN) - untuk image
 - [ ] Recurrent Neural Network (LSTM/GRU) - untuk sequential/text
-- [ ] Transfer Learning - untuk image
+- [x] Transfer Learning - untuk image
 - [ ] Transformer-based - untuk NLP
 - [ ] Autoencoder - untuk unsupervised
 - [ ] Neural Collaborative Filtering - untuk recommender
 
 **Alasan Pemilihan:**  
-[Mengapa arsitektur ini cocok untuk dataset Anda?]
+- Data berupa citra, sehingga CNN mempelajari fitur tepi, tekstur, dan bentuk secara otomatis tanpa rekayasa fitur manual seperti HOG pada Model 2.
+- Training set hanya 465 citra, terlalu kecil untuk melatih CNN dari nol. Transfer learning memanfaatkan pengetahuan visual dari ImageNet sehingga hanya head yang perlu dilatih dan risiko overfitting lebih rendah.
+- ResNet50 memiliki koneksi residual yang membuat ekstraksi fitur dalam stabil, dan tersedia langsung di `tensorflow.keras.applications`.
 
 #### 6.3.2 Arsitektur Model, Hypothesis Space & Inductive Bias **[M]**
 
-**Inductive bias arsitektur:** [misal: CNN → lokalitas & translation invariance; LSTM → ketergantungan sekuensial; MLP → tanpa asumsi struktur]  
-**Hypothesis space:** [kapasitas model: jumlah layer, unit, parameter]
+**Inductive bias arsitektur:** CNN mengasumsikan pola dibentuk oleh piksel yang berdekatan, pembagian bobot (weight sharing) sehingga detektor pola yang sama berlaku di seluruh posisi citra, dan hierarki fitur dari tepi sederhana ke bentuk kompleks. Bobot ImageNet menambah prior bahwa fitur visual umum (tepi, tekstur, bentuk) berguna untuk citra jalan.
+**Hypothesis space:** Karena backbone dibekukan, hanya head yang dipelajari: 266.755 parameter trainable dari total 23.858.563. Ruang hipotesisnya adalah semua pemetaan dari 2.048 fitur ResNet50 ke 3 kelas melalui satu lapisan tersembunyi 128 unit, jauh lebih kecil dan lebih terkendali daripada melatih seluruh jaringan.
 
 **Deskripsi Layer:**
 
-[Jelaskan arsitektur secara detail atau buat tabel]
+| No | Layer | Output Shape | Parameter | Status |
+|---|---|---|---|---|
+| 1 | ResNet50 (`include_top=False`, ImageNet) | (7, 7, 2048) | 23.587.712 | Dibekukan |
+| 2 | GlobalAveragePooling2D | (2048) | 0 | – |
+| 3 | BatchNormalization | (2048) | 8.192 | Trainable (4.096) |
+| 4 | Dense 128, ReLU | (128) | 262.272 | Trainable |
+| 5 | Dropout 0.4 | (128) | 0 | – |
+| 6 | Dense 3, Softmax | (3) | 387 | Trainable |
 
-**Contoh:**
-
-```
-1. Input Layer: shape (224, 224, 3)
-2. Conv2D: 32 filters, kernel (3,3), activation='relu'
-3. MaxPooling2D: pool size (2,2)
-4. Conv2D: 64 filters, kernel (3,3), activation='relu'
-5. MaxPooling2D: pool size (2,2)
-6. Flatten
-7. Dense: 128 units, activation='relu'
-8. Dropout: 0.5
-9. Dense: 10 units, activation='softmax'
-
-Total parameters: [jumlah]
-Trainable parameters: [jumlah]
-```
+**Total parameter:** 23.858.563 (91,01 MB)
+**Trainable:** 266.755 (1,02 MB)
+**Non-trainable:** 23.591.808 (90,00 MB)
 
 #### 6.3.3 Input & Preprocessing Khusus **[M]**
 
-**Input shape:** [Sebutkan dimensi input]  
+**Input shape:** (224, 224, 3), citra RGB, dengan batch size 32. Label berupa one-hot dengan urutan kelas Low, Medium, Critical. Data: 465 citra latih dan 133 citra validasi (partisi bawaan Roboflow).
 **Preprocessing khusus untuk DL:**
 
-- [Sebutkan preprocessing khusus seperti normalisasi, augmentasi, dll.]
+- Resize semua citra ke 224 × 224.
+- Normalisasi dengan `resnet50.preprocess_input` (konversi RGB ke BGR dan pemusatan nilai per kanal sesuai rata-rata ImageNet), sama seperti yang dipakai saat ResNet50 dilatih.
+- Augmentasi hanya pada training set rotasi ±15°, pergeseran horizontal dan vertikal 10%, horizontal flip, dan perubahan kecerahan 0,8–1,2. Validation set hanya dinormalisasi tanpa augmentasi agar evaluasi tidak bocor dan tetap representatif.
 
 #### 6.3.4 Optimization: Konfigurasi Training **[O]**
 
@@ -824,34 +815,56 @@ Trainable parameters: [jumlah]
 
 #### 6.3.5 Implementasi (Ringkas) **[M + O]**
 
-**Framework:** TensorFlow/Keras / PyTorch
+**Framework:** TensorFlow/Keras
 
 ```python
-# Contoh kode TensorFlow/Keras
 import tensorflow as tf
-from tensorflow import keras
+from tensorflow.keras import layers, models, optimizers
+from tensorflow.keras.applications import ResNet50
+from tensorflow.keras.applications.resnet50 import preprocess_input
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
 
-model_dl = keras.Sequential([
-    keras.layers.Dense(128, activation='relu', input_shape=(input_dim,)),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(64, activation='relu'),
-    keras.layers.Dropout(0.3),
-    keras.layers.Dense(num_classes, activation='softmax')
+IMG_SIZE, BATCH_SIZE = (224, 224), 32
+CLASSES = ["Low", "Medium", "Critical"]
+
+# Augmentasi hanya pada training set
+train_datagen = ImageDataGenerator(
+    preprocessing_function=preprocess_input,
+    rotation_range=15, width_shift_range=0.1, height_shift_range=0.1,
+    horizontal_flip=True, brightness_range=[0.8, 1.2]
+)
+valid_datagen = ImageDataGenerator(preprocessing_function=preprocess_input)
+
+train_generator = train_datagen.flow_from_dataframe(
+    train_df, x_col="filepath", y_col="severity_label",
+    target_size=IMG_SIZE, batch_size=BATCH_SIZE,
+    class_mode="categorical", classes=CLASSES, shuffle=True, seed=42
+)
+valid_generator = valid_datagen.flow_from_dataframe(
+    valid_df, x_col="filepath", y_col="severity_label",
+    target_size=IMG_SIZE, batch_size=BATCH_SIZE,
+    class_mode="categorical", classes=CLASSES, shuffle=False
+)
+
+base_model = ResNet50(weights="imagenet", include_top=False, input_shape=(224, 224, 3))
+base_model.trainable = False   # backbone dibekukan
+
+model_dl = models.Sequential([
+    base_model,
+    layers.GlobalAveragePooling2D(),
+    layers.BatchNormalization(),
+    layers.Dense(128, activation="relu"),
+    layers.Dropout(0.4),
+    layers.Dense(3, activation="softmax")
 ])
 
 model_dl.compile(
-    optimizer='adam',
-    loss='categorical_crossentropy',
-    metrics=['accuracy']
+    optimizer=optimizers.Adam(learning_rate=1e-3),
+    loss="categorical_crossentropy",
+    metrics=["accuracy"]
 )
 
-history = model_dl.fit(
-    X_train, y_train,
-    validation_split=0.2,
-    epochs=50,
-    batch_size=32,
-    callbacks=[early_stopping]
-)
+history = model_dl.fit(train_generator, validation_data=valid_generator, epochs=10)
 ```
 
 #### 6.3.6 Training Process & Diagnosis Optimasi **[O]**
