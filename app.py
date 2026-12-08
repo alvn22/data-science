@@ -16,7 +16,7 @@ st.set_page_config(
 )
 
 CLASSES = ["Low", "Medium", "Critical"]
-MODEL_PATH = os.path.join("Models", "resnet50_final_best.keras")
+MODEL_PATH = os.path.join("models", "resnet50_final_best.keras")
 EVAL_CSV_PATH = os.path.join("reports", "tabel_perbandingan_model.csv")
 CM_IMG_PATH = os.path.join("reports", "figures", "confusion_matrices_3_models.png")
 METRIC_CHART_PATH = os.path.join("reports", "figures", "perbandingan_metrik_dan_waktu.png")
