@@ -1,0 +1,12 @@
+pothole-voxrl-1/
+*.npz
+
+Models/*.pkl
+Models/*.joblib
+Models/*.h5
+
+venv/
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.env
