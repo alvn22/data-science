@@ -59,10 +59,10 @@ def predict_pothole_severity(image: Image.Image, model):
 # ==============================================================================
 # SIDEBAR NAVIGASI
 # ==============================================================================
-st.sidebar.title("🛣️ Navigasi Aplikasi")
+st.sidebar.title("Pothole Classifier")
 menu = st.sidebar.radio(
     "Pilih Halaman:",
-    ["🔍 Deteksi & Klasifikasi Gambar", "📊 Evaluasi & Perbandingan Model"]
+    ["Deteksi & Klasifikasi Gambar", "Evaluasi & Perbandingan Model"]
 )
 
 st.sidebar.markdown("---")
@@ -75,8 +75,8 @@ st.sidebar.info(
 # ==============================================================================
 # HALAMAN 1: PREDIKSI INTERAKTIF
 # ==============================================================================
-if menu == "🔍 Deteksi & Klasifikasi Gambar":
-    st.title("🛣️ Klasifikasi Tingkat Keparahan Jalan Berlubang")
+if menu == "Deteksi & Klasifikasi Gambar":
+    st.title("Klasifikasi Tingkat Keparahan Jalan Berlubang")
     st.write(
         "Unggah foto kondisi jalan berlubang untuk mendeteksi tingkat keparahannya "
         "menggunakan model **Deep Learning ResNet50**."
@@ -101,11 +101,11 @@ if menu == "🔍 Deteksi & Klasifikasi Gambar":
         col1, col2 = st.columns([1, 1.2], gap="large")
 
         with col1:
-            st.subheader("📷 Gambar Input")
+            st.subheader("Gambar Input")
             st.image(image, caption=f"File: {uploaded_file.name}", use_container_width=True)
 
         with col2:
-            st.subheader("📋 Hasil Analisis Model")
+            st.subheader("Hasil Analisis Model")
             with st.spinner("Menganalisis citra dengan ResNet50..."):
                 pred_label, probs = predict_pothole_severity(image, model)
 
@@ -137,8 +137,8 @@ if menu == "🔍 Deteksi & Klasifikasi Gambar":
 # ==============================================================================
 # HALAMAN 2: EVALUASI & PERBANDINGAN MODEL
 # ==============================================================================
-elif menu == "📊 Evaluasi & Perbandingan Model":
-    st.title("📊 Evaluasi Performa & Perbandingan Tiga Model")
+elif menu == "Evaluasi & Perbandingan Model":
+    st.title("Evaluasi Performa & Perbandingan Tiga Model")
     st.write(
         "Ringkasan hasil pengujian (*Test Set*) antara dua pendekatan "
         "**Classical Machine Learning** (fitur statistik warna 96 dimensi) dan "
