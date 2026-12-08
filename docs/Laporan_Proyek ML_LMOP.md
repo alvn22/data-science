@@ -701,7 +701,7 @@ print(classification_report(y_val, y_pred_advanced, target_names=["Low", "Medium
   - max_features: ['sqrt', 'log2']
   - class_weight: ['balanced', None]
 ```
-- **Skema validasi:** *3-Fold Stratified Cross-Validation* (`StratifiedKFold(n_splits=3, shuffle=True, random_state=42)`) pada data latih ($N = 620$ citra) dengan metrik optimasi `f1_macro` (total $12 \times 3 = 36$ *fits*).
+- **Skema validasi:** *5-Fold Stratified Cross-Validation* (`StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`) pada data latih dengan metrik optimasi `f1_macro` (total $12 \times 3 = 36$ *fits*).
 - **Best parameters:**
 ```
   - `n_estimators`: `150`
