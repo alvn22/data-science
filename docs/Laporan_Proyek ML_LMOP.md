@@ -489,6 +489,12 @@ Dataset dibagi menjadi tiga partisi terpisah dengan random_state = 42 untuk menj
 
 **[Jelaskan jika Anda melakukan data balancing]**
 
+Distribusi kelas pada data latih tidak seimbang (Low 27, Medium 176, Critical 262 citra; Low hanya ±6%). Penanganan yang dilakukan:
+
+- **Model 1 (Logistic Regression) dan Model 2 (Random Forest):** class weights (class_weight='balanced'). Tidak dipakai SMOTE karena fitur berdimensi tinggi (6.180 fitur HOG + Color Histogram) dengan hanya 27 sampel kelas Low, sehingga sampel sintetis berisiko tidak representatif.
+- **Model 3 (ResNet50):** tidak memakai class weight maupun oversampling; keseimbangan hanya dibantu augmentasi pada training set. Konsekuensinya, kelas Low tidak pernah terprediksi benar pada test set.
+- Validation dan test set tidak diseimbangkan agar evaluasi mencerminkan distribusi nyata. Karena itu Macro F1-Score dipilih sebagai metrik utama.
+
 ### 5.6 Ringkasan Data Preparation
 
 **Per langkah, jelaskan:**
