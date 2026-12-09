@@ -108,7 +108,7 @@ Ide proyek **berasal dari mahasiswa** dan harus selaras dengan **salah satu** da
 
 Jelaskan dalam 1 paragraf pendek bagaimana proyek Anda melewati tahap L → M → O → P (dan iterasi apa yang direncanakan).
 
-**[Tulis ringkasan alur lifecycle proyek Anda]**
+Proyek ini dijalankan secara sistematis melalui empat tahap iteratif L → M → O → P. Pada tahap Learning Problem [L], permasalahan survei jalan manual dirumuskan menjadi tugas klasifikasi multikelas tingkat keparahan lubang (Low, Medium, Critical) menggunakan 665 citra dari Roboflow Universe (partisi 70:20:10), disertai penurunan label berdasarkan rasio luas bounding box serta ekstraksi fitur warna (Color Histogram) dan tekstur (HOG) tanpa kebocoran data (data leakage). Pada tahap Model Design [M], dirancang tiga pendekatan dengan kompleksitas bertingkat, yaitu Logistic Regression sebagai baseline linear, Random Forest sebagai model ensemble non-linear, dan Transfer Learning ResNet50 sebagai model deep learning ekstraktor fitur spasial otomatis. Pada tahap Optimization [O], setiap model dioptimalkan pada training/validation set—meliputi penalaan regularisasi $L_2$ dan class_weight pada baseline, RandomizedSearchCV dengan 5-Fold Stratified CV pada Random Forest, serta perbandingan skenario learning rate, dropout, dan fine-tuning blok conv5 menggunakan EarlyStopping pada ResNet50. Terakhir, pada tahap Predict & Evaluate [P], seluruh model dibandingkan secara objektif menggunakan Macro F1-Score dan Accuracy (serta evaluasi akhir pada test set terisolasi), di mana temuan ketimpangan kelas minoritas (Low) menjadi umpan balik iteratif untuk penyesuaian pembobotan kelas dan strategi fine-tuning arsitektur.
 
 ---
 
@@ -513,10 +513,10 @@ Dataset dibagi menjadi tiga partisi terpisah dengan random_state = 42 untuk menj
 
 **Nama Model:** [Logistic Regression]  
 **Teori Singkat:**  
-Logistic Regression menghitung skor linear untuk setiap kelas, $z_k = \mathbf{w}_k^\top \mathbf{x} + b_k$, lalu mengubahnya menjadi probabilitas dengan fungsi softmax: $P(y=k \mid \mathbf{x}) = \frac{e^{z_k}}{\sum_j e^{z_j}}$. Parameter dipelajari dengan meminimalkan _cross-entropy (log-loss)_ ditambah penalti regularisasi L2. Prediksi akhir adalah kelas dengan probabilitas tertinggi.
+Logistic Regression menghitung skor linear untuk setiap kelas, $z_k = \mathbf{w}_k^\top \mathbf{x} + b_k$ lalu mengubahnya menjadi probabilitas dengan fungsi softmax: $P(y=k \mid \mathbf{x}) = \frac{e^{z_k}}{\sum_j e^{z_j}}$. Parameter dipelajari dengan meminimalkan _cross-entropy (log-loss)_ ditambah penalti regularisasi L2. Prediksi akhir adalah kelas dengan probabilitas tertinggi.
 **Alasan Pemilihan:**  
 - Sederhana, cepat dilatih, dan tidak memerlukan GPU.
-- Koefisien dapat diinterpretasikan, sehingga mudah dilihat fitur mana yang paling berpengaruh.
+- Koefisien dapat diinterpretasikan sehingga mudah dilihat fitur mana yang paling berpengaruh.
 - Menjadi _lower-bund benchmark_ jika model model advanced dan deep learning tidak jauh lebih baik, kompleksitas tambahan tidak sepadan.
 
 #### 6.1.2 Hypothesis Space & Inductive Bias **[M]**
@@ -527,7 +527,7 @@ Logistic Regression menghitung skor linear untuk setiap kelas, $z_k = \mathbf{w}
    - (1) kelas dapat dipisahkan secara linear di ruang fitur
    - (2) pengaruh tiap fitur bersifat aditif tanpa interaksi antar fitur
    - (3) regularisasi L2 mengutamakan bobot kecil dan merata.
-- **Implikasi terhadap dataset Anda:** label keparahan diturunkan dari rasio luas _bounding box_, sementara fitur _color histogram_ hanya menangkap distribusi warna global, bukan bentuk atau ukuran lubang secara spasial. Hubungan fitur-target kemungkinan non-linear, sehingga baseline diperkirakan cukup terbatas. Itu justru sesuai peran baseline sebagai pembanding bawah. Distribusi kelas juga tidak seimbang (Low ± 6%), sehingga perlu `class_weight` dan metrik macro.
+- **Implikasi terhadap dataset Anda:** label keparahan diturunkan dari rasio luas _bounding box_, sementara fitur _color histogram_ hanya menangkap distribusi warna global, bukan bentuk atau ukuran lubang secara spasial. Hubungan fitur-target kemungkinan non-linear sehingga baseline diperkirakan cukup terbatas. Itu justru sesuai peran baseline sebagai pembanding bawah. Distribusi kelas juga tidak seimbang (Low ± 6%), sehingga perlu `class_weight` dan metrik macro.
 
 #### 6.1.3 Implementasi (Ringkas) **[M]**
 
@@ -795,23 +795,26 @@ Evaluasi kinerja model **Random Forest (Tuned)** pada *Validation Set* ($N = 133
 **Training Configuration:**
 
 ```
-- Optimizer: Adam / SGD / RMSprop
-- Learning rate: [nilai]
-- Loss function: [categorical_crossentropy / mse / binary_crossentropy / etc.]
-- Metrics: [accuracy / mae / etc.]
-- Batch size: [nilai]
-- Epochs: [nilai]
-- Validation split: [nilai] atau menggunakan validation set terpisah
-- Callbacks: [EarlyStopping, ModelCheckpoint, ReduceLROnPlateau, etc.]
-- Regularisasi: [Dropout / L2 / BatchNorm / augmentasi]
+- Optimizer: Adam
+- Learning rate: 3e-4 (diturunkan otomatis oleh ReduceLROnPlateau)
+- Loss function: categorical_crossentropy
+- Metrics: accuracy (Macro F1 dihitung terpisah pada validation/test set)
+- Batch size: 16
+- Epochs: 10
+- Validation: validation set terpisah (133 citra, partisi Roboflow)
+- Callbacks: ReduceLROnPlateau (monitor val_loss, factor 0.5, patience 3, min_lr 1e-7),
+             ModelCheckpoint (simpan bobot dengan val_loss terendah);
+             EarlyStopping (patience 4, restore_best_weights) dipakai pada tahap eksperimen
+- Regularisasi: Dropout 0.5, L2 1e-3 pada Dense 128, BatchNormalization, augmentasi data
 ```
 
 **Eksperimen optimasi (minimal 2 konfigurasi dibandingkan):**
 
 | Eksperimen | Learning Rate | Batch Size | Regularisasi | Val Loss | Val Metric |
 | ---------- | ------------- | ---------- | ------------ | -------- | ---------- |
-| Exp-1      | [ ]           | [ ]        | [ ]          | [ ]      | [ ]        |
-| Exp-2      | [ ]           | [ ]        | [ ]          | [ ]      | [ ]        |
+| Exp-1      | 1e-3          | 32         | Dropout 0.4, L2 1e-4    | 0.7306      | 0.5324        |
+| Exp-2      | 3e-4          | 16         | Dropout 0.5, L2 1e-3    | 0.9546      | 0.6299        |
+| Exp-3      | 1e-4          | 16         | Dropout 0.5, L2 1e-3    | 0.9538      | 0.5246        |
 
 #### 6.3.5 Implementasi (Ringkas) **[M + O]**
 
@@ -870,14 +873,14 @@ history = model_dl.fit(train_generator, validation_data=valid_generator, epochs=
 #### 6.3.6 Training Process & Diagnosis Optimasi **[O]**
 
 **Training Time:**  
-[Sebutkan waktu training total, misal: 15 menit]
+1.293,12 detik (±21,55 menit) untuk 10 epoch (rata-rata 129,31 detik/epoch).
 
 **Computational Resource:**  
-[CPU / GPU, platform: Local / Google Colab / Kaggle]
+Google colab
 
 **Training History Visualization:**
 
-[Insert plot loss dan accuracy/metric per epoch]
+Kurva Training dan Validation
 
 **Contoh visualisasi yang WAJIB:**
 
@@ -886,15 +889,28 @@ history = model_dl.fit(train_generator, validation_data=valid_generator, epochs=
 
 **Analisis Training:**
 
-- Apakah model mengalami overfitting? [Ya/Tidak, jelaskan]
-- Apakah model sudah converge? [Ya/Tidak, jelaskan]
-- Apakah perlu lebih banyak epoch? [Ya/Tidak, jelaskan]
-- Apakah learning rate sesuai (loss stabil/osilasi/lambat)? [Jelaskan]
+- Apakah model mengalami overfitting? Tidak signifikan, Pada epoch 10 akurasi training 0.7462 dan validasi 0.7068 (selisih 0.0395); train loss turun dari 1.8562 ke 0.8770 dan val loss dari 1.2926 ke 1.0100.
+- Apakah model sudah converge? Ya, Val loss terendah (0.9972) tercapai pada epoch 7 dan setelahnya mendatar, sehingga checkpoint epoch 7 yang disimpan sebagai model final.
+- Apakah perlu lebih banyak epoch? Tidak, Tambahan epoch tidak menurunkan val loss; peningkatan lebih mungkin datang dari penanganan ketidakseimbangan kelas atau data tambahan.
+- Apakah learning rate sesuai (loss stabil/osilasi/lambat)? Ya. LR awal 3e-4 menurunkan loss secara stabil tanpa osilasi besar; ReduceLROnPlateau menurunkannya menjadi 1.5e-4 pada akhir epoch 10.
 
 #### 6.3.7 Model Summary
 
 ```
-[Paste model.summary() output atau rangkuman arsitektur]
+Model: "ResNet50_Pothole_Classifier"
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━┓
+┃ Layer (type)                      ┃ Output Shape     ┃    Param # ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━┩
+│ resnet50 (Functional)             │ (None, 7, 7, 2048)│ 23,587,712 │
+│ global_avg_pool                   │ (None, 2048)     │          0 │
+│ batch_norm                        │ (None, 2048)     │      8,192 │
+│ dense_128 (Dense)                 │ (None, 128)      │    262,272 │
+│ dropout_layer (Dropout 0.5)       │ (None, 128)      │          0 │
+│ output_layer (Dense, softmax)     │ (None, 3)        │        387 │
+└───────────────────────────────────┴──────────────────┴────────────┘
+Total params         : 23,858,563 (91.01 MB)
+Trainable params     :    266,755 (1.02 MB)
+Non-trainable params : 23,591,808 (90.00 MB)
 ```
 
 ---
@@ -910,46 +926,11 @@ history = model_dl.fit(train_generator, validation_data=valid_generator, epochs=
 - **Accuracy**: Proporsi prediksi yang benar
 - **Precision**: TP / (TP + FP)
 - **Recall**: TP / (TP + FN)
-- **F1-Score**: Harmonic mean dari precision dan recall
-- **ROC-AUC**: Area under ROC curve
-- **Confusion Matrix**: Visualisasi prediksi
+- **F1-Score**: rata-rata harmonik precision dan recall. Dilaporkan dalam bentuk Macro (rata-rata sama rata antar kelas) dan Weighted.
+- **Confusion Matrix**: untuk melihat pola kesalahan antar kelas.
+- **Waktu pelatihan dan waktu inferensi**: untuk menilai kelayakan penerapan.
 
-#### **Untuk Regresi:**
-
-- **MSE (Mean Squared Error)**: Rata-rata kuadrat error
-- **RMSE (Root Mean Squared Error)**: Akar dari MSE
-- **MAE (Mean Absolute Error)**: Rata-rata absolute error
-- **R² Score**: Koefisien determinasi
-- **MAPE (Mean Absolute Percentage Error)**: Error dalam persentase
-
-#### **Untuk NLP (Text Classification):**
-
-- **Accuracy**
-- **F1-Score** (terutama untuk imbalanced data)
-- **Precision & Recall**
-- **Perplexity** (untuk language models)
-
-#### **Untuk Computer Vision:**
-
-- **Accuracy**
-- **IoU (Intersection over Union)** - untuk object detection/segmentation
-- **Dice Coefficient** - untuk segmentation
-- **mAP (mean Average Precision)** - untuk object detection
-
-#### **Untuk Clustering:**
-
-- **Silhouette Score**
-- **Davies-Bouldin Index**
-- **Calinski-Harabasz Index**
-
-#### **Untuk Recommender System:**
-
-- **RMSE**
-- **Precision@K**
-- **Recall@K**
-- **NDCG (Normalized Discounted Cumulative Gain)**
-
-**Justifikasi pemilihan metrik:** [Mengapa metrik ini selaras dengan Objective di Bab 3.2? Mengapa accuracy saja cukup/tidak cukup?]
+**Justifikasi pemilihan metrik:** Objective pada Bab 3.2 adalah meminimalkan cross-entropy dan menilai keberhasilan dengan Macro F1-Score. Accuracy saja tidak cukup karena data tidak seimbang. pada test set, model yang selalu menebak Critical sudah mendapat akurasi cukup tinggi tanpa mengenali kelas lain. Macro F1 memberi bobot yang sama pada kelas Low yang jarang tetapi tetap penting, dan Recall kelas Critical dilaporkan tersendiri karena false negative pada lubang berbahaya paling merugikan dari sisi keselamatan. Metrik deteksi objek (IoU, mAP) tidak dipakai karena pada repositori ini tugas yang diimplementasikan adalah klasifikasi tingkat keparahan, bukan lokalisasi.
 
 ### 7.2 Hasil Evaluasi Model (pada Test Set)
 
@@ -960,29 +941,32 @@ history = model_dl.fit(train_generator, validation_data=valid_generator, epochs=
 **Metrik:**
 
 ```
-[Tuliskan hasil metrik, contoh:]
-- Accuracy: 0.75
-- Precision: 0.73
-- Recall: 0.76
-- F1-Score: 0.74
+- Accuracy        : 0.5821
+- Macro Precision : 0.3816
+- Macro Recall    : 0.3921
+- Macro F1-Score  : 0.3865
+- Weighted F1     : 0.5701
+- Recall Critical : 0.7179
 ```
 
 **Confusion Matrix / Visualization:**  
-[Insert gambar jika ada]
+![baseline confusion matrix](..\reports\figures\baseline_confusion_matrix_val.png)
 
 #### 7.2.2 Model 2 (Advanced/ML)
 
 **Metrik:**
 
 ```
-- Accuracy: 0.85
-- Precision: 0.84
-- Recall: 0.86
-- F1-Score: 0.85
+- Accuracy        : 0.6418
+- Macro Precision : 0.4343
+- Macro Recall    : 0.4103
+- Macro F1-Score  : 0.3964
+- Weighted F1     : 0.5927
+- Recall Critical : 0.8974
 ```
 
 **Confusion Matrix / Visualization:**  
-[Insert gambar jika ada]
+![advance confusion matrix](..\reports\figures\advance_confusion_matrix.png)
 
 **Feature Importance (jika applicable):**  
 [Insert plot feature importance untuk tree-based models]
@@ -992,14 +976,16 @@ history = model_dl.fit(train_generator, validation_data=valid_generator, epochs=
 **Metrik:**
 
 ```
-- Accuracy: 0.89
-- Precision: 0.88
-- Recall: 0.90
-- F1-Score: 0.89
+- Accuracy        : 0.7313
+- Macro Precision : 0.4940
+- Macro Recall    : 0.5632
+- Macro F1-Score  : 0.5249
+- Weighted F1     : 0.6816
+- Recall Critical : 0.8621
 ```
 
 **Confusion Matrix / Visualization:**  
-[Insert gambar jika ada]
+![deep learning confusion matrix](..\reports\figures\confusion_matrix_df_final.png)
 
 **Training History:**  
 [Sudah diinsert di Section 6.3.6]
@@ -1013,34 +999,44 @@ history = model_dl.fit(train_generator, validation_data=valid_generator, epochs=
 
 | Model                   | Accuracy | Precision | Recall | F1-Score | Training Time | Inference Time |
 | ----------------------- | -------- | --------- | ------ | -------- | ------------- | -------------- |
-| Baseline (Model 1)      | 0.75     | 0.73      | 0.76   | 0.74     | 2s            | 0.01s          |
-| Advanced (Model 2)      | 0.85     | 0.84      | 0.86   | 0.85     | 30s           | 0.05s          |
-| Deep Learning (Model 3) | 0.89     | 0.88      | 0.90   | 0.89     | 15min         | 0.1s           |
+| Baseline (Model 1)      | 0.5821     | 0.3816      | 0.3921   | 0.3865     | 3,62s            | 	0,013 s total (0,19 ms/citra)          |
+| Advanced (Model 2)      | 0.6418     | 0.4343      | 0.4103   | 0.3964     | 263,41s           | 	0,1425 s total (2,13 ms/citra)          |
+| Deep Learning (Model 3) | 0.7313     | 0.4940      | 0.5632   | 0.5249    | 	1.293,12 s         | 20,49 s total (305,84 ms/citra)           |
 
 **Visualisasi Perbandingan:**  
-[Insert bar chart atau plot perbandingan metrik]
+![perbandingan metrik dan waktu inferensi](..\reports\figures\perbandingan_metrik_dan_waktu.png)
 
 ### 7.4 Analisis Hasil
 
 **Interpretasi:**
 
 1. **Model Terbaik:**  
-   [Sebutkan model mana yang terbaik dan mengapa]
+   ResNet50 adalah yang terbaik pada semua metrik utama: akurasi 0.7313, Macro F1 0.5249, dan Macro Recall 0.5632. Fitur visual yang dipelajari otomatis dari bobot ImageNet menangkap bentuk dan tepi lubang lebih baik daripada fitur buatan tangan.
 
 2. **Perbandingan dengan Baseline:**  
-   [Jelaskan peningkatan performa dari baseline ke model lainnya]
+   Dibandingkan baseline, Random Forest menaikkan akurasi sebesar 6,0 poin (0.5821 → 0.6418) dan Macro F1 hanya 0.010 (0.3865 → 0.3964). ResNet50 menaikkan akurasi 14,9 poin dan Macro F1 sebesar 0.138 (0.3865 → 0.5249). Kenaikan Random Forest sangat kecil: perbaikannya terutama pada Recall kelas Critical (0.72 → 0.90), sedangkan kelas Low tetap tidak terdeteksi dan Recall kelas Medium justru turun (0.46 → 0.33).
 
 3. **Trade-off:**  
-   [Jelaskan trade-off antara performa vs kompleksitas vs waktu training]
+   Waktu latih naik tajam: 3,6 detik (LR), 263 detik (RF), 1.293 detik (ResNet50 di CPU). Waktu inferensi ResNet50 sekitar 306 ms per citra, ±144 kali lebih lambat daripada Random Forest (2,1 ms) dan ±1.585 kali lebih lambat daripada Logistic Regression (0,19 ms). Untuk survei video atau kamera kendaraan secara real-time, model ini memerlukan GPU atau model yang lebih ringan (misalnya MobileNet). Untuk penggunaan batch (unggah foto lalu klasifikasi), 0,3 detik per citra sudah layak.
 
 4. **Error Analysis:**  
-   [Jelaskan jenis kesalahan yang sering terjadi, kasus yang sulit diprediksi]
+   - Kelas Low tidak pernah terprediksi benar oleh ketiga model (recall 0). Jumlah datanya sangat sedikit (27 citra latih; 4–9 citra uji).
+   - Kesalahan dominan terjadi antara Medium dan Critical: Logistic Regression salah memprediksi 12 citra Medium sebagai Critical dan 10 citra Critical sebagai Medium; RF salah memprediksi 16 dari 24 citra Medium sebagai Critical; ResNet50 salah pada 5 citra Medium dan 4 citra Critical.
+   - Contoh kesalahan keyakinan tinggi pada Bab 7.2.3 menunjukkan bahwa label bergantung pada rasio luas bounding box, yang dipengaruhi jarak kamera dan jumlah lubang. Citra lubang besar yang difoto dari jauh tampak kecil, dan sebaliknya. Model hanya melihat tampilan visual, bukan geometri sebenarnya, sehingga sebagian kesalahan berasal dari noise pada definisi label, bukan hanya dari model.
 
 5. **Overfitting/Underfitting & Generalization Gap:**  
-   [Bandingkan performa train vs validation vs test; analisis apakah model overfitting atau underfitting]
+   | Model | Akurasi Train | Akurasi Val | Akurasi Test | Diagnosis |
+|---|---|---|---|---|
+| Logistic Regression | 1.000 | 0.549 | 0.582 | *Overfitting* kuat: 6.180 fitur melawan 465 sampel |
+| Random Forest | 1.000 | 0.609 | 0.642 | *Overfitting* kuat (Macro F1 train 1.00 vs test 0.40) |
+| ResNet50 | 0.746 | 0.707 | 0.731 | Gap kecil, generalisasi terbaik |
+
+Pada Random Forest, gap train–test tetap besar meskipun max_depth, min_samples_leaf, dan max_features sudah dibatasi, karena 6.180 fitur berbanding 465 sampel. Pada eksperimen awal dengan 96 fitur warna saja (Bab 6.1.5), Logistic Regression justru menunjukkan akurasi train 0.660 dan validasi 0.444, artinya fitur warna kurang informatif.
 
 6. **Kesesuaian Inductive Bias:**  
-   [Apakah asumsi tiap model (Bab 6.x.2) terbukti sesuai dengan data? Jelaskan dengan bukti hasil]
+   - Logistic Regression: asumsi keterpisahan linear dan efek fitur yang aditif ternyata cukup memberi hasil dasar yang wajar pada fitur HOG + warna (akurasi 0.582), tetapi Macro F1-nya (0.3865) nyaris sama dengan Random Forest (0.3964). Artinya sebagian besar informasi yang berguna sudah dapat dipakai model linear, dan batas non-linear Random Forest tidak banyak menambah kemampuan membedakan kelas minoritas. Pada fitur warna saja, hasil validasi jauh lebih rendah dan tuning tidak membantu (Macro F1 0.3637 → 0.3647).
+   - Random Forest: asumsi batas keputusan non-linear hanya sedikit membantu (akurasi +6,0 poin; Macro F1 +0.010), dan fitur HOG menyumbang 94,2% importance. Namun asumsi bahwa pengacakan pohon cukup menekan varians tidak terpenuhi pada fitur berdimensi tinggi.
+   - ResNet50: bias spasial CNN (tepi → bentuk) paling sesuai dengan data citra dan memberi hasil terbaik, walau dengan backbone beku dan data kecil, kelas minoritas belum tertangani.
 
 ### 7.5 Umpan Balik Lifecycle (Iterasi L → M → O)
 
@@ -1048,9 +1044,10 @@ Jelaskan minimal **satu** iterasi perbaikan berdasarkan hasil evaluasi:
 
 | Temuan dari Evaluasi [P]               | Tahap yang Diperbaiki | Tindakan                                 | Dampak pada Metrik |
 | -------------------------------------- | --------------------- | ---------------------------------------- | ------------------ |
-| [misal: recall kelas minoritas rendah] | [L] data              | [misal: class weight / SMOTE]            | [ ... ]            |
-| [misal: gap train-val besar]           | [O] optimasi          | [misal: tambah dropout, early stopping]  | [ ... ]            |
-| [misal: model terlalu sederhana]       | [M] desain            | [misal: tambah layer / ganti arsitektur] | [ ... ]            |
+| Tuning hyperparameter baseline pada fitur warna tidak menaikkan skor (Macro F1 validasi 0.3637 → 0.3647) | [M] desain              | Memperkaya fitur dengan HOG, lalu naik ke Random Forest dan ResNet50            | Macro F1 test 0.3865 (LR) → 0.3964 (RF) → 0.5249 (ResNet50)            |
+| Gap train–validation besar pada Random Forest (Macro F1 1.00 vs 0.39)           | [O] optimasi          | Randomized search 5-fold, pembatasan max_depth, min_samples_leaf, max_features  | Macro F1 validasi 0.3433 → 0.3948 (+0.0515); gap tetap besar, sehingga perlu fitur lebih sedikit (PCA/seleksi)            |
+| Learning rate 1e-3 dan regularisasi ringan memberi Macro F1 validasi rendah pada ResNet50 (0.5324)       | [O] optimasi            | Menurunkan LR (3e-4), menaikkan dropout (0.5) dan L2 (1e-3), batch 16 | Macro F1 validasi 0.5324 → 0.6299 (Exp-2)            |
+| Recall kelas Low 0 pada RF dan ResNet50 | [L] data | class_weight sudah dipakai pada LR/RF tetapi belum pada ResNet50 dan belum cukup | Belum diperbaiki; menjadi pekerjaan lanjutan (Bab 9)
 
 ---
 
@@ -1059,46 +1056,54 @@ Jelaskan minimal **satu** iterasi perbaikan berdasarkan hasil evaluasi:
 ### 8.1 Kesimpulan Utama
 
 **Model Terbaik:**  
-[Sebutkan model terbaik berdasarkan evaluasi]
+ResNet50 (transfer learning) dengan akurasi test 0.7313 dan Macro F1 0.5249.
 
 **Alasan:**  
-[Jelaskan mengapa model tersebut lebih unggul]
+Fitur yang dipelajari otomatis dari bobot ImageNet menangkap tepi, tekstur, dan bentuk lubang lebih baik daripada fitur HOG + Color Histogram yang dirancang manual (Model 1 dan 2). Gap train–test kecil (0.746 vs 0.731), sedangkan Logistic Regression dan Random Forest overfitting kuat (akurasi train 1.00). Harganya adalah waktu latih 1.293 detik dan inferensi ±306 ms per citra pada CPU.
 
 **Pencapaian Goals:**  
-[Apakah goals di Section 3.3 tercapai? Jelaskan]
+| No | Goal | Status |
+| ---------- | -------- | --------- |
+| 1 | Macro F1 ≥ 0.70 pada data uji | Belum tercapai (terbaik 0.5249) |
+| 2 | Membandingkan tiga model dengan metrik yang sama | Tercapai (Accuracy, Precision, Recall, F1, dan waktu) |
+| 3 | Menentukan model terbaik berdasarkan metrik dan latensi | Tercapai (ResNet50; latensi dicatat) |
+| 4 | Kontribusi pada SDG 9.1 dan 11.2 melalui sistem pendukung keputusan | Sebagian: tersedia aplikasi Streamlit yang mengklasifikasikan keparahan dari foto |
+| 5 | Reproducible | Sebagian: kode, seed 42, dan pembagian data tersedia; hasil ResNet50 antar run bervariasi |
 
 ### 8.2 Key Insights
 
 **Insight dari Data:**
 
-- [Insight 1]
-- [Insight 2]
-- [Insight 3]
+- Dataset tidak seimbang: Low hanya 40 dari 665 citra (6,02%), Critical 378 (56,84%), sehingga kelas minoritas sulit dipelajari dan akurasi menyesatkan.
+- Label keparahan diturunkan dari rasio luas bounding box, sehingga ikut dipengaruhi jarak kamera dan jumlah lubang. Ini sumber noise label yang membatasi performa model berbasis tampilan.
+- Variasi tekstur aspal, bayangan, dan genangan air membuat fitur warna global tidak memadai.
 
 **Insight dari Modeling:**
 
-- [Insight 1]
-- [Insight 2]
+- Model berbasis fitur buatan tangan mentok pada Macro F1 ≈ 0.39, baik linear (Logistic Regression 0.3865) maupun ensemble (Random Forest 0.3964); lompatan ke 0.5249 baru terjadi dengan CNN. Tuning baseline pada fitur warna juga tidak mengubah hasil.
+- Pada Random Forest, 94,2% importance berasal dari HOG; namun dimensi fitur yang besar terhadap data kecil menyebabkan overfitting.
+- Transfer learning dengan backbone beku dan hanya ±1,1% parameter terlatih (266.755 dari 23,86 juta) sudah cukup untuk hasil terbaik pada 465 citra.
+- Fine-tuning (Exp-3) menaikkan akurasi tetapi tidak Macro F1, sehingga akurasi saja menyesatkan dalam memilih konfigurasi.
 
 ### 8.3 Ringkasan per Tahap Lifecycle
 
 | Tahap                      | Keputusan Kunci | Pelajaran |
 | -------------------------- | --------------- | --------- |
-| **L** – Learning Problem   | [ ... ]         | [ ... ]   |
-| **M** – Model Design       | [ ... ]         | [ ... ]   |
-| **O** – Optimization       | [ ... ]         | [ ... ]   |
-| **P** – Predict & Evaluate | [ ... ]         | [ ... ]   |
+| **L** – Learning Problem   | Mengubah dataset deteksi satu kelas menjadi klasifikasi 3 kelas via rasio luas bounding box; Macro F1 sebagai metrik utama         | Definisi label sangat menentukan hasil; aturan label harus sama untuk semua model   |
+| **M** – Model Design       | Tiga model: Logistic Regression, Random Forest (fitur HOG + warna), dan ResNet50 beku         | Berpindah dari model linear ke ensemble pada fitur yang sama hanya sedikit membantu; representasi fitur dari CNN memberi lompatan terbesar   |
+| **O** – Optimization       | Grid/random search + CV untuk model klasik; 3 eksperimen LR/batch/regularisasi untuk ResNet50         | Pilih konfigurasi dengan Macro F1; pantau gap train–val; hasil TF di CPU tidak sepenuhnya deterministik   |
+| **P** – Predict & Evaluate | Evaluasi pada test set dengan metrik macro dan confusion matrix         | Test set kecil membuat metrik kelas minoritas tidak stabil; perlu data lebih banyak   |
 
 ### 8.4 Kontribusi Proyek
 
 **Manfaat praktis:**  
-[Jelaskan bagaimana proyek ini dapat digunakan di dunia nyata]
+Aplikasi Streamlit (app.py) memungkinkan pengguna mengunggah foto jalan berlubang dan memperoleh kelas keparahan, tingkat keyakinan, serta rekomendasi tindakan. Ini dapat menjadi alat bantu awal penyaringan laporan kerusakan jalan, dengan verifikasi lapangan tetap sebagai keputusan akhir.
 
 **Kontribusi terhadap SDGs:**  
-[Jelaskan secara jujur dan terukur bagaimana hasil proyek mendukung target SDG yang dipilih (Bab 2.2), serta keterbatasan kontribusinya]
+Proyek mendukung SDG 9.1 dan 11.2 secara tidak langsung sebagai prototipe pendukung keputusan untuk memprioritaskan perbaikan jalan. Keterbatasannya: akurasi 73% dan Macro F1 0.52 belum cukup untuk dipakai otomatis; kelas Low belum dikenali; data hanya 665 citra dari satu dataset; belum ada pengujian lapangan. Dampak terukur terhadap keselamatan jalan belum dapat diklaim.
 
 **Pembelajaran yang didapat:**  
-[Jelaskan apa yang Anda pelajari dari proyek ini]
+Kami belajar menurunkan label dari anotasi, membandingkan tiga pendekatan model dengan adil, melakukan tuning dan kontrol overfitting, serta pentingnya metrik macro pada data tidak seimbang. Kami juga belajar bahwa konsistensi definisi label, pencatatan hasil tiap run, dan penyimpanan evaluasi dalam notebook harus dijaga agar hasil dapat direproduksi.
 
 ---
 
@@ -1109,28 +1114,28 @@ Saran pengembangan untuk proyek selanjutnya:
 
 **Data:**
 
-- [ ] Mengumpulkan lebih banyak data
-- [ ] Menambah variasi data
-- [ ] Feature engineering lebih lanjut
+- [x] Mengumpulkan lebih banyak data
+- [x] Menambah variasi data
+- [x] Feature engineering lebih lanjut
 
 **Model:**
 
-- [ ] Mencoba arsitektur DL yang lebih kompleks
-- [ ] Hyperparameter tuning lebih ekstensif
-- [ ] Ensemble methods (combining models)
+- [x] Mencoba arsitektur DL yang lebih kompleks
+- [x] Hyperparameter tuning lebih ekstensif
+- [x] Ensemble methods (combining models)
 - [ ] Transfer learning dengan model yang lebih besar
 
 **Deployment:**
 
 - [ ] Membuat API (Flask/FastAPI)
-- [ ] Membuat web application (Streamlit/Gradio)
+- [x] Membuat web application (Streamlit/Gradio)
 - [ ] Containerization dengan Docker
-- [ ] Deploy ke cloud (Heroku, GCP, AWS)
+- [x] Deploy ke cloud (Heroku, GCP, AWS)
 
 **Optimization:**
 
 - [ ] Model compression (pruning, quantization)
-- [ ] Improving inference speed
+- [x] Improving inference speed
 - [ ] Reducing model size
 
 ---
@@ -1139,7 +1144,7 @@ Saran pengembangan untuk proyek selanjutnya:
 
 ### 10.1 GitHub Repository
 
-**Link Repository:** [URL GitHub Anda]
+**Link Repository:** https://github.com/alvn22/data-science
 
 **Repository harus berisi:**
 
@@ -1170,34 +1175,29 @@ project/
 
 ### 10.2 Environment & Dependencies
 
-**Python Version:** [3.8 / 3.9 / 3.10 / 3.11]
+**Python Version:** 3.13 (Google colab)
 
 **Main Libraries & Versions:**
 
 ```
-numpy==1.24.3
+numpy==2.4.6
 pandas==2.0.3
 scikit-learn==1.3.0
-matplotlib==3.7.2
-seaborn==0.12.2
+matplotlib==3.10.0
+roboflow==1.7.5
 
 # Deep Learning Framework (pilih salah satu)
-tensorflow==2.14.0  # atau
-torch==2.1.0        # PyTorch
+tensorflow==2.21.0  # atau
 
 # Additional libraries (sesuaikan)
-xgboost==1.7.6
-lightgbm==4.0.0
-opencv-python==4.8.0  # untuk computer vision
-nltk==3.8.1           # untuk NLP
-transformers==4.30.0  # untuk BERT, dll
+opencv-python==5.1.0.95  # untuk computer vision
 ```
 
 ### 10.3 Reproducibility Checklist
 
-- [ ] Random seed ditetapkan (misal 42) di semua library
+- [x] Random seed ditetapkan (misal 42) di semua library
 - [ ] Notebook dapat dijalankan ulang dari awal sampai akhir
-- [ ] Test set tidak dipakai saat training/tuning
+- [x] Test set tidak dipakai saat training/tuning
 - [ ] Versi library tercatat
 
 ---
