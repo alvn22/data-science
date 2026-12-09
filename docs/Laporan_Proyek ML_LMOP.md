@@ -14,7 +14,7 @@
 **Dosen Pengampu:** Gus Nanang Syaifuddiin, S.Kom., M.Kom.  
 **Tahun Akademik:** Tahun 2024 / Semester 5  
 **Link GitHub Repository:** https://github.com/alvn22/data-science
-**Link Video Pembahasan:**  
+**Link Video Pembahasan:**  https://drive.google.com/file/d/1p_AxsfZsKhHisIxsf-BGcsZ8OVJ_06r2/view?usp=drive_link
 **SDG yang Dipilih:**
 | ID | Deskripsi |
 | -- | --------- |
