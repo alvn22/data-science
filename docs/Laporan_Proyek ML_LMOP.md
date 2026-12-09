@@ -241,11 +241,10 @@ Model deep learning yang sesuai dengan jenis data.
 - ❌ Model tidak di-train (hanya define arsitektur)
 - ❌ Tidak ada evaluasi pada test set
 
-**Model yang dipilih adalah Transfer Learning CNN untuk klasifikasi tingkat keparahan, dan YOLOv8/YOLOv11 untuk deteksi dan lokalisasi lubang.**
+**Model yang dipilih adalah Transfer Learning CNN untuk klasifikasi tingkat keparahan.**
 **Alasan Pemilihan:**
 - Transfer learning (ResNet, MobileNet) direkomendasikan untuk data citra dan cocok untuk dataset kecil karena memanfaatkan pengetahuan visual dari data berskala besar serta mengurangi risiko overfitting.
 - CNN mempelajari fitur secara otomatis (tepi, tekstur, bentuk), sehingga lebih adaptif terhadap variasi pencahayaan dan sudut pandang dibanding fitur manual pada Model 1 dan 2.
-- YOLO menghasilkan koordinat bounding box sehingga luas kerusakan dapat diestimasi sebagai masukan Priority Scoring Index, dan kecepatan inferensinya mendukung penerapan pada survei video atau kamera kendaraan.
 - Pelatihan mengikuti ketentuan minimum: minimal 10 epoch, plot loss dan metrik per epoch, evaluasi pada test set, serta pencatatan waktu pelatihan. Pelatihan dilakukan di Google Colab/Kaggle.
 - Keterbatasan yang diantisipasi: risiko overfitting pada data kecil (dimitigasi dengan augmentasi data dan early stopping) serta penurunan performa pada kondisi yang jarang muncul di data latih seperti malam hari atau jalan tergenang.
 
@@ -511,8 +510,8 @@ Dataset dibagi menjadi tiga partisi terpisah dengan random_state = 42 untuk menj
 
 #### 6.1.1 Deskripsi Model **[M]**
 
-**Nama Model:** [Logistic Regression]  
-**Teori Singkat:**  
+**Nama Model:** [Logistic Regression]
+**Teori Singkat:**
 Logistic Regression menghitung skor linear untuk setiap kelas, $z_k = \mathbf{w}_k^\top \mathbf{x} + b_k$ lalu mengubahnya menjadi probabilitas dengan fungsi softmax: $P(y=k \mid \mathbf{x}) = \frac{e^{z_k}}{\sum_j e^{z_j}}$. Parameter dipelajari dengan meminimalkan _cross-entropy (log-loss)_ ditambah penalti regularisasi L2. Prediksi akhir adalah kelas dengan probabilitas tertinggi.
 **Alasan Pemilihan:**  
 - Sederhana, cepat dilatih, dan tidak memerlukan GPU.
@@ -985,13 +984,13 @@ Non-trainable params : 23,591,808 (90.00 MB)
 ```
 
 **Confusion Matrix / Visualization:**  
-![deep learning confusion matrix](..\reports\figures\confusion_matrix_df_final.png)
+![confusion matrices 3 models](..\reports\figures\confusion_matrices_3_models.png)
 
 **Training History:**  
 [Sudah diinsert di Section 6.3.6]
 
 **Test Set Predictions:**  
-[Tampilkan minimal 5 contoh prediksi benar dan salah]
+![error analysis samples](..\reports\figures\error_analysis_samples.png)
 
 ### 7.3 Perbandingan Ketiga Model
 
@@ -1013,7 +1012,7 @@ Non-trainable params : 23,591,808 (90.00 MB)
 1. **Model Terbaik:**  
    ResNet50 adalah yang terbaik pada semua metrik utama: akurasi 0.7313, Macro F1 0.5249, dan Macro Recall 0.5632. Fitur visual yang dipelajari otomatis dari bobot ImageNet menangkap bentuk dan tepi lubang lebih baik daripada fitur buatan tangan.
 
-2. **Perbandingan dengan Baseline:**  
+2. **Perbandingan dengan Baseline:** 
    Dibandingkan baseline, Random Forest menaikkan akurasi sebesar 6,0 poin (0.5821 → 0.6418) dan Macro F1 hanya 0.010 (0.3865 → 0.3964). ResNet50 menaikkan akurasi 14,9 poin dan Macro F1 sebesar 0.138 (0.3865 → 0.5249). Kenaikan Random Forest sangat kecil: perbaikannya terutama pada Recall kelas Critical (0.72 → 0.90), sedangkan kelas Low tetap tidak terdeteksi dan Recall kelas Medium justru turun (0.46 → 0.33).
 
 3. **Trade-off:**  
@@ -1025,17 +1024,18 @@ Non-trainable params : 23,591,808 (90.00 MB)
    - Contoh kesalahan keyakinan tinggi pada Bab 7.2.3 menunjukkan bahwa label bergantung pada rasio luas bounding box, yang dipengaruhi jarak kamera dan jumlah lubang. Citra lubang besar yang difoto dari jauh tampak kecil, dan sebaliknya. Model hanya melihat tampilan visual, bukan geometri sebenarnya, sehingga sebagian kesalahan berasal dari noise pada definisi label, bukan hanya dari model.
 
 5. **Overfitting/Underfitting & Generalization Gap:**  
-   | Model | Akurasi Train | Akurasi Val | Akurasi Test | Diagnosis |
-|---|---|---|---|---|
-| Logistic Regression | 1.000 | 0.549 | 0.582 | *Overfitting* kuat: 6.180 fitur melawan 465 sampel |
-| Random Forest | 1.000 | 0.609 | 0.642 | *Overfitting* kuat (Macro F1 train 1.00 vs test 0.40) |
-| ResNet50 | 0.746 | 0.707 | 0.731 | Gap kecil, generalisasi terbaik |
 
-Pada Random Forest, gap train–test tetap besar meskipun max_depth, min_samples_leaf, dan max_features sudah dibatasi, karena 6.180 fitur berbanding 465 sampel. Pada eksperimen awal dengan 96 fitur warna saja (Bab 6.1.5), Logistic Regression justru menunjukkan akurasi train 0.660 dan validasi 0.444, artinya fitur warna kurang informatif.
+| Model | Akurasi Train | Akurasi Val | Akurasi Test | Diagnosis |
+|---|---|---|---|---|
+| Logistic Regression | 0.660 | 0.444 | 0.582 | Selisih train–val 0.22 pada eksperimen awal (Bab 6.1.5): fitur kurang informatif |
+| Random Forest | – (Macro F1 train 1.0000) | 0.609 | 0.642 | *Overfitting* kuat (Macro F1 train 1.00 vs test 0.40) |
+| ResNet50 | ≈0.74 | ≈0.74 | 0.731 | Gap kecil, generalisasi terbaik (train/val dibaca dari kurva epoch 10) |
+
+Akurasi train dan validasi Logistic Regression berasal dari eksperimen awal dengan fitur warna (Bab 6.1.5), sedangkan akurasi test dari tabel perbandingan (Bab 7.3). Pada Random Forest, gap train–test tetap besar meskipun max_depth, min_samples_leaf, dan max_features sudah dibatasi, karena jumlah fitur (6.180) jauh lebih besar daripada jumlah sampel (465).
 
 6. **Kesesuaian Inductive Bias:**  
    - Logistic Regression: asumsi keterpisahan linear dan efek fitur yang aditif ternyata cukup memberi hasil dasar yang wajar pada fitur HOG + warna (akurasi 0.582), tetapi Macro F1-nya (0.3865) nyaris sama dengan Random Forest (0.3964). Artinya sebagian besar informasi yang berguna sudah dapat dipakai model linear, dan batas non-linear Random Forest tidak banyak menambah kemampuan membedakan kelas minoritas. Pada fitur warna saja, hasil validasi jauh lebih rendah dan tuning tidak membantu (Macro F1 0.3637 → 0.3647).
-   - Random Forest: asumsi batas keputusan non-linear hanya sedikit membantu (akurasi +6,0 poin; Macro F1 +0.010), dan fitur HOG menyumbang 94,2% importance. Namun asumsi bahwa pengacakan pohon cukup menekan varians tidak terpenuhi pada fitur berdimensi tinggi.
+   - Random Forest: asumsi batas keputusan non-linear hanya sedikit membantu (akurasi 0.642 vs 0.582; Macro F1 0.3964 vs 0.3865). Namun asumsi bahwa pengacakan pohon cukup menekan varians tidak terpenuhi pada fitur berdimensi tinggi.
    - ResNet50: bias spasial CNN (tepi → bentuk) paling sesuai dengan data citra dan memberi hasil terbaik, walau dengan backbone beku dan data kecil, kelas minoritas belum tertangani.
 
 ### 7.5 Umpan Balik Lifecycle (Iterasi L → M → O)
